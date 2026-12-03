@@ -623,7 +623,7 @@ else{
                                                                                 <div class="row">
                                                                                     <label for="transactionDate" class="col-sm-4 col-form-label">Transaction Date</label>
                                                                                     <div class="col-sm-8">
-                                                                                        <input type="date" class="form-control" data-provider="flatpickr" id="transactionDate" name="transactionDate" required>
+                                                                                        <input type="text" class="form-control" data-provider="flatpickr" id="transactionDate" name="transactionDate" required>
                                                                                         <div class="invalid-feedback">
                                                                                             Please fill in the field.
                                                                                         </div>    
@@ -1703,6 +1703,7 @@ else{
     var emptyContainerTable = null;
     let clickTimer = null;
 
+    var transactionDatePicker;
     var grossIncomingDatePicker;
     var tareOutgoingDatePicker; 
     var grossIncomingDatePicker2;
@@ -1766,7 +1767,7 @@ else{
             defaultDate: ''
         });
 
-        $('#transactionDate').flatpickr({
+        transactionDatePicker = $('#transactionDate').flatpickr({
             dateFormat: "d-m-Y",
             defaultDate: ''
         });
@@ -3054,7 +3055,7 @@ else{
             $('#addModal').find('#emptyContainerNo').val("").trigger('change');
             $('#addModal').find('#weightType').val("Normal").trigger('change');
             $('#addModal').find('#customerType').val("Normal").trigger('change');
-            $('#addModal').find('#transactionDate').val(formatDate2(today));
+            transactionDatePicker.setDate(new Date()); // current date, not page-load `today`
             $('#addModal').find('#vehiclePlateNo1').val("").trigger('change');
             $('#addModal').find('#vehiclePlateNo2').val("").trigger('change');
             $('#addModal').find('#supplierWeight').val("");
@@ -4686,7 +4687,7 @@ else{
                 $('#addModal').find('#transactionStatus').val(obj.message.transaction_status).trigger('change');
                 $('#addModal').find('#weightType').val(obj.message.weight_type).trigger('change');
                 $('#addModal').find('#customerType').val(obj.message.customer_type).trigger('change');
-                $('#addModal').find('#transactionDate').val(formatDate2(new Date(obj.message.transaction_date)));
+                transactionDatePicker.setDate(new Date(obj.message.transaction_date));
 
                 if(obj.message.transaction_status == "Purchase" || obj.message.transaction_status == "Local"){
                     $('#divWeightDifference').show();
