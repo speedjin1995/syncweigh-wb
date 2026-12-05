@@ -3331,3 +3331,8 @@ AND d2.party_type = IF(w.transaction_status = 'Sales', 'CUSTOMER', 'SUPPLIER')
 AND d2.party_code = IF(w.transaction_status = 'Sales', w.customer_code, w.supplier_code))
 SET w.deposit_balance = d.balance_after
 WHERE w.deposit_balance IS NULL AND w.transaction_status IN ('Sales', 'Purchase');
+
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'deposit_history_code', 'Deposit History', '押金记录', 'အပ်ငွေမှတ်တမ်း', 'धरौटी इतिहास' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'deposit_history_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'amount_code', 'Amount', '金额', 'ပမာဏ', 'रकम' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'amount_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'balance_before_code', 'Balance Before', '变动前余额', 'ယခင်လက်ကျန်', 'अघिल्लो बाँकी' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'balance_before_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'balance_after_code', 'Balance After', '变动后余额', 'နောက်လက်ကျန်', 'पछिल्लो बाँकी' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'balance_after_code');
