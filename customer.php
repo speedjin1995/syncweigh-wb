@@ -546,7 +546,9 @@ $(function () {
                     if (canDo('cancelled')) {
                         items += '<li><a class="dropdown-item remove-item-btn" id="deactivate'+data+'" onclick="deactivate('+data+')"><i class="ri-delete-bin-fill align-bottom me-2 text-muted"></i> <?=$languageArray['delete_code'][$language] ?> </a></li>';
                     }
-                    items += '<li><a class="dropdown-item" onclick="depositHistory('+data+')"><i class="ri-history-line align-bottom me-2 text-muted"></i> <?=$languageArray['deposit_history_code'][$language]?></a></li>';
+                    if (canDo('deposit_history') && row.deposit_status == 'Y') {
+                        items += '<li><a class="dropdown-item" onclick="depositHistory('+data+')"><i class="ri-history-line align-bottom me-2 text-muted"></i> <?=$languageArray['deposit_history_code'][$language]?></a></li>';
+                    }
                     if (items === '') { return ''; }
                     return '<div class="dropdown d-inline-block"><button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">' +
                     '<i class="ri-more-fill align-middle"></i></button><ul class="dropdown-menu dropdown-menu-end">' + items + '</ul></div>';

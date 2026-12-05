@@ -57,6 +57,12 @@ class DepositController extends BaseController {
         }
 
         try {
+            // History is only offered for parties under deposit control (deposit_status = Y)
+            $party = $this->depositService->getParty($partyType, $partyId);
+            if (!$party || !$party['controlled']) {
+                $this->failed('Deposit is not enabled for this party');
+            }
+
             $this->success('', ['data' => $this->depositService->history($partyType, $partyId, $from, $to)]);
         } catch (mysqli_sql_exception $e) {
             error_log('DepositController - ' . $e->getMessage());

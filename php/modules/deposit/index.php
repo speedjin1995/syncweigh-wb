@@ -14,7 +14,7 @@ if ($action === 'history') {
     require_once '../../requires/permissions.php';
     $historyModules = ['CUSTOMER' => 'Customer', 'SUPPLIER' => 'Supplier'];
     $partyType = $_POST['partyType'] ?? '';
-    if (!isset($historyModules[$partyType]) || !hasModulePermission('Master Data', $historyModules[$partyType], ['view'])) {
+    if (!isset($historyModules[$partyType]) || !hasModulePermission('Master Data', $historyModules[$partyType], ['deposit_history'])) {
         echo json_encode(['status' => 'failed', 'message' => 'You do not have permission to do this']);
         exit;
     }
