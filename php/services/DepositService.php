@@ -185,6 +185,33 @@ class DepositService extends BaseService {
         return ['sub_total' => $subTotal, 'sst' => $sst, 'total_price' => round($subTotal + $sst, 2)];
     }
 
+    /**
+     * Ledger rows for one party between two dates (Y-m-d, both inclusive), newest first.
+     */
+    public function history($partyType, $partyId, $from, $to) {
+        if (!isset($this->parties[$partyType])) {
+            return [];
+        }
+
+        $stmt = $this->prepare(
+            "SELECT d.created_date, d.txn_type, w.transaction_id, d.amount, d.balance_before, d.balance_after, d.remark, d.created_by
+             FROM Deposit_Transaction d LEFT JOIN Weight w ON w.id = d.weight_id
+             WHERE d.party_type = ? AND d.party_id = ? AND d.created_date >= ? AND d.created_date < DATE_ADD(?, INTERVAL 1 DAY)
+             ORDER BY d.id DESC"
+        );
+        $stmt->bind_param('siss', $partyType, $partyId, $from, $to);
+
+        if (!$stmt->execute()) {
+            $stmt->close();
+            error_log('DepositService - execute failed');
+            throw new Exception('Something went wrong');
+        }
+
+        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        return $rows;
+    }
+
     private function findParty($partyType, $key, $value) {
         if (!isset($this->parties[$partyType]) || $value === null || $value === '') {
             return null;
