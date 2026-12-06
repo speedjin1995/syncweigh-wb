@@ -550,6 +550,7 @@ class WeightService extends BaseService {
             $message['final_weight'] = $row['final_weight'] ?? '';
             $message['unit_price'] = $row['unit_price'] ?? '';
             $message['total_price'] = $row['total_price'] ?? '';
+            $message['deposit_balance'] = $row['deposit_balance'] ?? null;
             $message['vehicle_entry_logs'] = (new VehicleEntryService($this->db, $this->username))->logs('Weight', $id);
             return $message;
         }
