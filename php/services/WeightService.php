@@ -635,9 +635,38 @@ class WeightService extends BaseService {
             return ['status' => 'failed', 'message' => 'Transaction status is not enabled for this company.'];
         }
 
-        // Weighing permissions: create a new record, or edit / weight out an existing one
-        $savePermissions = empty($post['id']) ? ['create'] : ['edit', 'weight_out'];
-        if (!statusPermitted('Weighing', $status, $savePermissions) || !weightTypePermitted($weightType)) {
+        $weightId = empty($post['id']) ? null : trim($post['id']);
+
+        // Saved state of an existing record: the browser's is_complete / status cannot be trusted for the permission check
+        $saved = null;
+        if (!empty($weightId)) {
+            if ($weightType === 'Empty Container') {
+                $saved = $this->selectOne("SELECT is_complete, transaction_status FROM Weight_Container WHERE id = ?", 's', [$weightId]);
+            } else {
+                $saved = $this->selectOne("SELECT is_complete, transaction_status, customer_code, supplier_code, deposit_amount FROM Weight WHERE id = ?", 's', [$weightId]);
+            }
+        }
+        $savedComplete = $saved && $saved['is_complete'] === 'Y';
+
+        // Weighing permissions: create a new record, weight out an open one (edit or weight_out), edit a completed one (edit only)
+        if (empty($weightId)) {
+            $savePermissions = ['create'];
+        } elseif ($savedComplete) {
+            $savePermissions = ['edit'];
+        } else {
+            $savePermissions = ['edit', 'weight_out'];
+        }
+
+        $permitted = statusPermitted('Weighing', $status, $savePermissions) && weightTypePermitted($weightType);
+        if ($permitted && $saved) {
+            $permitted = statusPermitted('Weighing', $saved['transaction_status'], $savePermissions);
+        }
+
+        if (!$permitted) {
+            error_log('WeightService::save denied - user ' . $userId . ', weight ' . ($weightId ?? 'new') . ', saved complete ' . ($savedComplete ? 'Y' : 'N') . ', status ' . $status);
+            if ($savedComplete) {
+                return ['status' => 'failed', 'message' => 'You do not have permission to edit a completed weighing'];
+            }
             return ['status' => 'failed', 'message' => 'You do not have permission to save this weighing record'];
         }
 
@@ -647,7 +676,6 @@ class WeightService extends BaseService {
         $locationId = in_array((int) ($post['grossLocationId'] ?? 0), $activeGates) ? (int) $post['grossLocationId'] : null;
         $locationId2 = in_array((int) ($post['tareLocationId'] ?? 0), $activeGates) ? (int) $post['tareLocationId'] : null;
 
-        $weightId = empty($post['id']) ? null : trim($post['id']);
         $plantCode = empty($post['plantCode']) ? null : trim($post['plantCode']);
         $plant = empty($post['plant']) ? null : trim($post['plant']);
         $weightType = empty($post['weightType']) ? 'Normal' : trim($post['weightType']);
@@ -754,7 +782,23 @@ class WeightService extends BaseService {
             $depositOn = $depositOn && $depositParty && $depositParty['controlled'];
 
             $amount = $isComplete == 'Y' ? (float) $values['total_price'] : 0.0;
-            $oldAmount = empty($weightId) ? 0.0 : $deposit->chargedAmount($weightId);
+
+            // What this weighing has already charged, and to whom (the saved party, not the posted one)
+            $chargedAmount = $saved ? (float) ($saved['deposit_amount'] ?? 0) : 0.0;
+            $oldAmount = $chargedAmount;
+            $oldParty = null;
+            if ($chargedAmount > 0) {
+                $savedPartyType = $deposit->partyTypeForStatus($saved['transaction_status']);
+                $savedPartyCode = (string) ($saved['transaction_status'] === 'Sales' ? $saved['customer_code'] : $saved['supplier_code']);
+
+                // Party changed: refund the old party in full and charge the new party in full.
+                // An old party that is no longer active is skipped, as refundWeights() does.
+                if ($savedPartyType !== $deposit->partyTypeForStatus($status) || $savedPartyCode !== $partyCode) {
+                    $oldParty = $deposit->getPartyByCode($savedPartyType, $savedPartyCode);
+                    $oldAmount = 0.0;
+                }
+            }
+
             $delta = round($amount - $oldAmount, 2);
 
             if ($depositOn && ((empty($weightId) && $depositParty['balance'] <= $depositParty['min']) || ($delta > 0 && $depositParty['balance'] - $delta < $depositParty['min']))) {
@@ -764,9 +808,12 @@ class WeightService extends BaseService {
             $this->db->begin_transaction();
             $depositCtx = [
                 'sstRate' => $sstRateValue,
-                'depositAmount' => $depositOn ? $amount : null,
+                // Control off on the same party keeps the existing charge on record, so switching control back on does not charge it twice
+                'depositAmount' => $depositOn ? $amount : ($oldAmount > 0 ? $oldAmount : null),
                 'party' => $depositOn ? $depositParty : null,
                 'delta' => $delta,
+                'oldParty' => $oldParty,
+                'oldAmount' => $chargedAmount,
                 'remark' => 'Weighing ' . $transactionId,
                 'username' => $this->username
             ];

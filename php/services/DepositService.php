@@ -69,7 +69,8 @@ class DepositService extends BaseService {
 
     /**
      * Applies a deposit movement. A positive $delta charges (balance goes down) and a negative one refunds.
-     * Returns false, and writes nothing, when a charge would take the balance below the party's minimum.
+     * Returns the new balance, or false (writing nothing) when a charge would take the balance below the party's minimum.
+     * The balance can be 0.00, so callers compare with === false.
      */
     public function apply($party, $delta, $weightId, $txnType, $remark) {
         $delta = round((float) $delta, 2);
@@ -85,7 +86,7 @@ class DepositService extends BaseService {
         $this->run("UPDATE {$party['table']} SET deposit_balance = ?, modified_by = ? WHERE id = ?", 'dss', [$after, $this->username, $party['id']]);
 
         $this->log($party, $weightId, $txnType, -$delta, $before, $after, $remark);
-        return true;
+        return $after;
     }
 
     /**
@@ -127,15 +128,20 @@ class DepositService extends BaseService {
             if (!$party) continue;
 
             $this->db->begin_transaction();
-            $this->apply($party, -(float) $row['deposit_amount'], $weightId, 'REFUND', 'Cancelled weighing ' . $weightId);
-            $this->run("UPDATE Weight SET deposit_amount = NULL WHERE id = ?", 'i', [$weightId]);
+            $after = $this->apply($party, -(float) $row['deposit_amount'], $weightId, 'REFUND', 'Cancelled weighing ' . $weightId);
+            if ($after === false) {
+                $this->run("UPDATE Weight SET deposit_amount = NULL WHERE id = ?", 'i', [$weightId]);
+            } else {
+                $this->run("UPDATE Weight SET deposit_amount = NULL, deposit_balance = ? WHERE id = ?", 'di', [$after, $weightId]);
+            }
             $this->db->commit();
         }
     }
 
     /**
      * Last step of a Sales/Purchase save, inside the save transaction (opened by the caller):
-     * stores the SST rate and deposit amount on the weighing, charges or refunds the difference, then commits.
+     * stores the SST rate and deposit amount on the weighing, refunds the old party when the party changed,
+     * charges or refunds the difference, then commits.
      * On an insufficient balance it rolls back and throws DepositInsufficient.
      */
     public function settle($ctx, $weightId) {
@@ -143,12 +149,21 @@ class DepositService extends BaseService {
 
         $this->run("UPDATE Weight SET sst_rate = ?, deposit_amount = ? WHERE id = ?", 'dds', [$ctx['sstRate'], $ctx['depositAmount'], $weightId]);
 
+        // Party changed on a charged weighing: refund the old party first (rolled back with the rest on an insufficient balance)
+        if (!empty($ctx['oldParty'])) {
+            $this->apply($ctx['oldParty'], -$ctx['oldAmount'], $weightId, 'REFUND', 'Party changed on ' . $ctx['remark']);
+        }
+
         if ($ctx['party'] !== null && $ctx['delta'] != 0) {
             $txnType = $ctx['delta'] > 0 ? 'DEDUCT' : 'REFUND';
-            if (!$this->apply($ctx['party'], $ctx['delta'], $weightId, $txnType, $ctx['remark'])) {
+            $after = $this->apply($ctx['party'], $ctx['delta'], $weightId, $txnType, $ctx['remark']);
+            if ($after === false) {
                 $this->db->rollback();
                 throw new DepositInsufficient('Insufficient Deposit Please Contact Office Admin');
             }
+
+            // Balance after this weighing's latest movement, printed on the slip
+            $this->run("UPDATE Weight SET deposit_balance = ? WHERE id = ?", 'ds', [$after, $weightId]);
         }
 
         $this->db->commit();
@@ -168,6 +183,33 @@ class DepositService extends BaseService {
         $subTotal = round(((float) $finalWeightKg) / 1000 * (float) $unitPrice, 2);
         $sst = round($subTotal * (float) $sstRate / 100, 2);
         return ['sub_total' => $subTotal, 'sst' => $sst, 'total_price' => round($subTotal + $sst, 2)];
+    }
+
+    /**
+     * Ledger rows for one party between two dates (Y-m-d, both inclusive), newest first.
+     */
+    public function history($partyType, $partyId, $from, $to) {
+        if (!isset($this->parties[$partyType])) {
+            return [];
+        }
+
+        $stmt = $this->prepare(
+            "SELECT d.created_date, d.txn_type, w.transaction_id, d.amount, d.balance_before, d.balance_after, d.remark, d.created_by
+             FROM Deposit_Transaction d LEFT JOIN Weight w ON w.id = d.weight_id
+             WHERE d.party_type = ? AND d.party_id = ? AND d.created_date >= ? AND d.created_date < DATE_ADD(?, INTERVAL 1 DAY)
+             ORDER BY d.id DESC"
+        );
+        $stmt->bind_param('siss', $partyType, $partyId, $from, $to);
+
+        if (!$stmt->execute()) {
+            $stmt->close();
+            error_log('DepositService - execute failed');
+            throw new Exception('Something went wrong');
+        }
+
+        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        return $rows;
     }
 
     private function findParty($partyType, $key, $value) {

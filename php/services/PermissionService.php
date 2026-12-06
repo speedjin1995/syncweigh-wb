@@ -342,6 +342,10 @@ class PermissionService extends BaseService {
             ['name' => 'manage_pricing', 'modules' => [
                 ['Products', 'Master Data'],
                 ['Raw Material', 'Master Data']
+            ]],
+            ['name' => 'deposit_history', 'modules' => [
+                ['Customer', 'Master Data'],
+                ['Supplier', 'Master Data']
             ]]
         ];
 

@@ -247,6 +247,52 @@ if (!hasModulePermission('Master Data', 'Supplier', ['view'])){
                                         </div><!-- /.modal-dialog -->
                                     </div><!-- /.modal -->
 
+                                    <div class="modal fade" id="depositHistoryModal" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog modal-dialog-scrollable modal-xl">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title"><?=$languageArray['deposit_history_code'][$language]?> - <span id="depositHistoryParty"></span></h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <div class="row align-items-end mb-3">
+                                                        <div class="col-md-3">
+                                                            <label for="depositHistoryFrom" class="form-label"><?=$languageArray['from_date_code'][$language]?></label>
+                                                            <input type="date" class="form-control" data-provider="flatpickr" id="depositHistoryFrom">
+                                                        </div>
+                                                        <div class="col-md-3">
+                                                            <label for="depositHistoryTo" class="form-label"><?=$languageArray['to_date_code'][$language]?></label>
+                                                            <input type="date" class="form-control" data-provider="flatpickr" id="depositHistoryTo">
+                                                        </div>
+                                                        <div class="col-md-2">
+                                                            <button type="button" class="btn btn-primary" id="depositHistorySearch"><?=$languageArray['search_code'][$language]?></button>
+                                                        </div>
+                                                        <div class="col-md-4 text-end">
+                                                            <?=$languageArray['deposit_balance_code'][$language]?>: <strong id="depositHistoryBalance"></strong>
+                                                        </div>
+                                                    </div>
+                                                    <table id="depositHistoryTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <thead>
+                                                            <tr>
+                                                                <th><?=$languageArray['date_code'][$language]?></th>
+                                                                <th><?=$languageArray['type_code'][$language]?></th>
+                                                                <th><?=$languageArray['transaction_id_code'][$language]?></th>
+                                                                <th><?=$languageArray['amount_code'][$language]?></th>
+                                                                <th><?=$languageArray['balance_before_code'][$language]?></th>
+                                                                <th><?=$languageArray['balance_after_code'][$language]?></th>
+                                                                <th><?=$languageArray['remarks_code'][$language]?></th>
+                                                                <th><?=$languageArray['created_by_code'][$language]?></th>
+                                                            </tr>
+                                                        </thead>
+                                                    </table>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <div class="modal fade" id="uploadModal">
                                         <div class="modal-dialog modal-xl" style="max-width: 90%;">
                                             <div class="modal-content">
@@ -470,10 +516,15 @@ $(function () {
                 data: 'id',
                 render: function ( data, type, row ) {
                     if (row.status == '1'){ return ''; }
+                    var historyItem = '';
+                    if (canDo('deposit_history') && row.deposit_status == 'Y') {
+                        historyItem = '<li><a class="dropdown-item" onclick="depositHistory('+data+')"><i class="ri-history-line align-bottom me-2 text-muted"></i> <?=$languageArray['deposit_history_code'][$language]?></a></li>';
+                    }
                     return '<div class="dropdown d-inline-block"><button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">' +
                     '<i class="ri-more-fill align-middle"></i></button><ul class="dropdown-menu dropdown-menu-end">' +
                     (canDo('edit') ? '<li><a class="dropdown-item edit-item-btn" id="edit'+data+'" onclick="edit('+data+')"><i class="ri-pencil-fill align-bottom me-2 text-muted"></i> <?=$languageArray['edit_code'][$language] ?></a></li>' : '') +
-                    (canDo('cancelled') ? '<li><a class="dropdown-item remove-item-btn" id="deactivate'+data+'" onclick="deactivate('+data+')"><i class="ri-delete-bin-fill align-bottom me-2 text-muted"></i> <?=$languageArray['delete_code'][$language] ?> </a></li>' : '') + '</ul></div>';
+                    (canDo('cancelled') ? '<li><a class="dropdown-item remove-item-btn" id="deactivate'+data+'" onclick="deactivate('+data+')"><i class="ri-delete-bin-fill align-bottom me-2 text-muted"></i> <?=$languageArray['delete_code'][$language] ?> </a></li>' : '') +
+                    historyItem + '</ul></div>';
                 }
             }
         ]       
@@ -843,6 +894,78 @@ function reactivate(id) {
 
   $('#spinnerLoading').hide();
 }
+// Deposit ledger for one party, read-only
+var depositHistoryPartyId = null;
+var depositHistoryTable = null;
+var depositHistoryFromPicker = null;
+var depositHistoryToPicker = null;
+
+function depositHistory(id){
+    var row = table.rows().data().toArray().find(function(r){ return r.id == id; });
+    if (!row) {
+        return;
+    }
+
+    depositHistoryPartyId = id;
+    $('#depositHistoryParty').text(row.supplier_code + ' - ' + row.name);
+    $('#depositHistoryBalance').text(parseFloat(row.deposit_balance || 0).toFixed(2));
+
+    var from = new Date();
+    from.setDate(from.getDate() - 30);
+    depositHistoryFromPicker.setDate(from);
+    depositHistoryToPicker.setDate(new Date());
+
+    $('#depositHistoryModal').modal('show');
+    loadDepositHistory();
+}
+
+function loadDepositHistory(){
+    $('#spinnerLoading').show();
+    $.post('php/modules/deposit/index.php', {
+        action: 'history',
+        partyType: 'SUPPLIER',
+        partyId: depositHistoryPartyId,
+        fromDate: $('#depositHistoryFrom').val(),
+        toDate: $('#depositHistoryTo').val()
+    }, function(data){
+        $('#spinnerLoading').hide();
+        var obj = JSON.parse(data);
+        if (obj.status !== 'success') {
+            toastr["error"](obj.message, "Failed:");
+            return;
+        }
+
+        if (depositHistoryTable) {
+            depositHistoryTable.clear().rows.add(obj.data).draw();
+        } else {
+            depositHistoryTable = $('#depositHistoryTable').DataTable({
+                data: obj.data,
+                order: [],
+                searching: false,
+                columns: [
+                    { data: 'created_date' },
+                    { data: 'txn_type' },
+                    { data: 'transaction_id', defaultContent: '' },
+                    { data: 'amount' },
+                    { data: 'balance_before' },
+                    { data: 'balance_after' },
+                    { data: 'remark', defaultContent: '' },
+                    { data: 'created_by', defaultContent: '' }
+                ]
+            });
+        }
+    }).fail(function(){
+        $('#spinnerLoading').hide();
+        toastr["error"]("Something went wrong", "Failed:");
+    });
+}
+
+$(function () {
+    // Y-m-d is what the history endpoint accepts
+    depositHistoryFromPicker = $('#depositHistoryFrom').flatpickr({ dateFormat: "Y-m-d" });
+    depositHistoryToPicker = $('#depositHistoryTo').flatpickr({ dateFormat: "Y-m-d" });
+    $('#depositHistorySearch').on('click', loadDepositHistory);
+});
 </script>
 </body>
 

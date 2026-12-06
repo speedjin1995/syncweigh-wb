@@ -47,7 +47,7 @@ function depositSettle($db, $ctx, $weightId) {
 
     if ($ctx['party'] !== null && $ctx['delta'] != 0) {
         $txnType = $ctx['delta'] > 0 ? 'DEDUCT' : 'REFUND';
-        if (!depositApply($db, $ctx['party'], $ctx['delta'], $weightId, $txnType, $ctx['remark'], $ctx['username'])) {
+        if (depositApply($db, $ctx['party'], $ctx['delta'], $weightId, $txnType, $ctx['remark'], $ctx['username']) === false) {
             $db->rollback();
             echo json_encode(array("status" => "failed", "message" => "Insufficient Deposit Please Contact Office Admin"));
             exit();

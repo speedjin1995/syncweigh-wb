@@ -42,5 +42,42 @@ class DepositController extends BaseController {
             $this->failed($e->getMessage());
         }
     }
+
+    /**
+     * Deposit ledger for one party. Dates are Y-m-d; default is the last 30 days.
+     */
+    public function history() {
+        $partyType = trim($this->getPost('partyType', ''));
+        $partyId = (int) $this->getPost('partyId', 0);
+        $from = $this->dateOr($this->getPost('fromDate', ''), date('Y-m-d', strtotime('-30 days')));
+        $to = $this->dateOr($this->getPost('toDate', ''), date('Y-m-d'));
+
+        if ($partyId <= 0) {
+            $this->failed('Invalid party');
+        }
+
+        try {
+            // History is only offered for parties under deposit control (deposit_status = Y)
+            $party = $this->depositService->getParty($partyType, $partyId);
+            if (!$party || !$party['controlled']) {
+                $this->failed('Deposit is not enabled for this party');
+            }
+
+            $this->success('', ['data' => $this->depositService->history($partyType, $partyId, $from, $to)]);
+        } catch (mysqli_sql_exception $e) {
+            error_log('DepositController - ' . $e->getMessage());
+            $this->failed('Something went wrong');
+        } catch (Exception $e) {
+            $this->failed($e->getMessage());
+        }
+    }
+
+    private function dateOr($value, $default) {
+        $date = DateTime::createFromFormat('Y-m-d', (string) $value);
+        if ($date && $date->format('Y-m-d') === $value) {
+            return $value;
+        }
+        return $default;
+    }
 }
 ?>

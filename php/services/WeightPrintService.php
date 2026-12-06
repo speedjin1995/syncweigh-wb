@@ -76,6 +76,12 @@ class WeightPrintService extends BaseService {
             }
         }
 
+        // Party's deposit balance after this weighing's latest deposit movement (stored on save; Weight_Container has no such column)
+        $depositHtml = '';
+        if (isset($row['deposit_balance'])) {
+            $depositHtml = '<tr><td>Deposit Balance (RM)</td><td colspan="5">: ' . number_format((float) $row['deposit_balance'], 2, '.', ',') . '</td></tr>';
+        }
+
         if (!$isDuplicate) {
             $this->run("UPDATE {$printTable} SET is_printed = 'Y' WHERE id = ? AND is_printed = 'N'", 's', [$id]);
         }
@@ -96,6 +102,7 @@ class WeightPrintService extends BaseService {
             'amount' => $amount,
             'contractorCode' => $contractorCode,
             'contractorName' => $contractorName,
+            'depositHtml' => $depositHtml,
         ]);
     }
 
@@ -248,6 +255,7 @@ class WeightPrintService extends BaseService {
                                 <td></td><td></td>
                                 <td>Nett Weight (MT)</td><td>: ' . $nettWeight . '</td>
                             </tr>
+                            ' . $v['depositHtml'] . '
                             <tr>
                                 <td>Remarks</td><td colspan="5" style="white-space: normal;">: ' . htmlspecialchars($row['remarks'] ?? '') . '</td>
                             </tr>
