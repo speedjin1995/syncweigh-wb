@@ -3967,6 +3967,7 @@ else{
             subTotalWeight: <?=json_encode($languageArray['sub_total_weight_code'][$language])?>,
             unitPrice: <?=json_encode($languageArray['unit_price_code'][$language])?>,
             totalPrice: <?=json_encode($languageArray['total_price_code'][$language])?>,
+            depositBalance: <?=json_encode($languageArray['deposit_balance_code'][$language])?>,
             containerWeighing: <?=json_encode($languageArray['container_weighing_code'][$language])?>,
             dispatch: <?=json_encode($languageArray['dispatch_code'][$language])?>,
             receiving: <?=json_encode($languageArray['receiving_code'][$language])?>,
@@ -4060,6 +4061,7 @@ else{
                 <p class="col-4"><strong>${lang.nettWeight}:</strong> ${row.nett_weight1}</p>
                 <p class="col-4"><strong>${lang.unitPrice}:</strong> ${row.unit_price || ''}</p>
                 <p class="col-4"><strong>${lang.totalPrice}:</strong> ${row.total_price || ''}</p>
+                ${row.deposit_balance !== null && row.deposit_balance !== undefined ? `<p class="col-4"><strong>${lang.depositBalance}:</strong> ${parseFloat(row.deposit_balance).toFixed(2)}</p>` : ''}
             </div>
             <!-- Container -->
             ${containerColumnsEnabled ? `
