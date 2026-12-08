@@ -1407,6 +1407,7 @@ else{
                                                                     <th><?=$languageArray['vehicle_code'][$language]?></th>
                                                                     <th><?=$languageArray['customer_supplier_code'][$language]?></th>
                                                                     <th><?=$languageArray['product_code'][$language]?> / <?=$languageArray['raw_material_code'][$language]?></th>
+                                                                    <th><?=$languageArray['duration_code'][$language]?></th>
                                                                     <!-- <th><?=$languageArray['seal_no_code'][$language]?></th> -->
                                                                     <th><?=$languageArray['container_no2_code'][$language]?></th>
                                                                     <th><?=$languageArray['seal_no2_code'][$language]?></th>
@@ -1414,7 +1415,6 @@ else{
                                                                     <th><?=$languageArray['location_code'][$language]?></th>
                                                                     <th><?=$languageArray['gross_incoming_code'][$language]?></th>
                                                                     <th><?=$languageArray['incoming_date_code'][$language]?></th>
-                                                                    <th><?=$languageArray['duration_code'][$language]?></th>
                                                                     <th><?=$languageArray['location_code'][$language]?> 2</th>
                                                                     <th><?=$languageArray['tare_outgoing_code'][$language]?></th>
                                                                     <th><?=$languageArray['outgoing_date_code'][$language]?></th>
@@ -3678,6 +3678,7 @@ else{
                 { data: 'lorry_plate_no1' },
                 { data: 'customer', render: function (data, type, row) { var code = ['Purchase', 'Local'].includes(row.status_code) ? row.supplier_code : row.customer_code; return (code ? code + ' - ' : '') + (data || ''); } },
                 { data: 'product_name', render: function (data, type, row) { return (row.product_code ? row.product_code + ' - ' : '') + (data || ''); } },
+                { data: 'duration', orderable: false },
                 // { data: 'seal_no' },
                 { data: 'container_no2' },
                 { data: 'seal_no2' },
@@ -3685,7 +3686,6 @@ else{
                 { data: 'location' },
                 { data: 'gross_weight1' },
                 { data: 'gross_weight1_date' },
-                { data: 'duration', orderable: false },
                 { data: 'location2' },
                 { data: 'tare_weight1' },
                 { data: 'tare_weight1_date' },
